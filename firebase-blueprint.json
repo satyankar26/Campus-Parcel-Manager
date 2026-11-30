@@ -1,0 +1,574 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authorized campus parcel desk staff account with RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "OPERATOR"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "campusId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Pre-approved staff invitation keyed by lowercase email.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "OPERATOR"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "invitedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "name", "role", "active", "invitedBy", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Campus student record linked to a unique college ID card barcode and active status.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "course": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "yearBatch": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "barcodeValue": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-./]+$",
+          "minLength": 2,
+          "maxLength": 128
+        },
+        "contactNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "campusId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["studentId", "studentName", "course", "department", "yearBatch", "barcodeValue", "isActive", "createdAt", "updatedAt", "createdBy"]
+    },
+    "Parcel": {
+      "title": "Parcel",
+      "description": "Tracked student parcel delivery with campus-scoped atomic daily code and collection metadata.",
+      "type": "object",
+      "properties": {
+        "parcelId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "parcelCode": {
+          "type": "string",
+          "pattern": "^[0-9]{8}-[0-9]{3,}$",
+          "minLength": 12,
+          "maxLength": 16
+        },
+        "campusId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "dateKey": {
+          "type": "string",
+          "pattern": "^[0-9]{8}$",
+          "minLength": 8,
+          "maxLength": 8
+        },
+        "sequenceNumber": {
+          "type": "integer"
+        },
+        "studentId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "courierId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "courierName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "receivedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["NOT_COLLECTED", "COLLECTED"]
+        },
+        "collectedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "registeredBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "registeredByUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "collectedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "collectedByUid": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "parcelId",
+        "parcelCode",
+        "campusId",
+        "dateKey",
+        "sequenceNumber",
+        "studentId",
+        "studentName",
+        "courierId",
+        "courierName",
+        "receivedAt",
+        "updatedAt",
+        "status",
+        "registeredBy",
+        "registeredByUid"
+      ]
+    },
+    "DailyCounter": {
+      "title": "DailyCounter",
+      "description": "Concurrency-safe daily counter for sequential parcel codes scoped by campusId and dateKey.",
+      "type": "object",
+      "properties": {
+        "campusId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "dateKey": {
+          "type": "string",
+          "pattern": "^[0-9]{8}$",
+          "minLength": 8,
+          "maxLength": 8
+        },
+        "lastNumber": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["campusId", "dateKey", "lastNumber", "updatedAt"]
+    },
+    "Courier": {
+      "title": "Courier",
+      "description": "Supported courier partner displayed in parcel registration and filters.",
+      "type": "object",
+      "properties": {
+        "courierId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "courierName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "brandColor": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "isOther": {
+          "type": "boolean"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["courierId", "courierName", "brandColor", "isOther", "isDefault", "isActive", "sortOrder", "createdAt"]
+    },
+    "CampusSettings": {
+      "title": "CampusSettings",
+      "description": "Global campus parcel desk configuration and bootstrap status.",
+      "type": "object",
+      "properties": {
+        "campusId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "campusName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "deskLocation": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "codePrefixFormat": {
+          "type": "string",
+          "enum": ["YYYYMMDD-NNN"]
+        },
+        "adminInitialized": {
+          "type": "boolean"
+        },
+        "primaryAdminUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "seededDefaults": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "campusId",
+        "campusName",
+        "deskLocation",
+        "contactEmail",
+        "codePrefixFormat",
+        "adminInitialized",
+        "primaryAdminUid",
+        "seededDefaults",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable operational audit log entry for login, parcel, student, courier, and user events.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actionType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["PARCEL", "STUDENT", "COURIER", "USER", "SETTINGS", "SYSTEM"]
+        },
+        "relatedRecordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["ADMIN", "OPERATOR"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "actionType", "entityType", "relatedRecordId", "summary", "userId", "userEmail", "actorName", "actorRole", "timestamp"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Automatic sign-in access request submitted when an uninvited Google user signs in.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "attemptCount": {
+          "type": "integer"
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "assignedRole": {
+          "type": "string",
+          "enum": ["ADMIN", "OPERATOR"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reviewedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": ["uid", "email", "name", "status", "attemptCount", "requestedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Authorized campus desk staff accounts and RBAC roles."
+    },
+    "/staffInvites/{emailId}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Pre-authorized staff email invitations managed by Admins."
+    },
+    "/accessRequests/{uid}": {
+      "schema": { "$ref": "#/entities/AccessRequest" },
+      "description": "Uninvited user sign-in access requests awaiting Admin approval or rejection."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Registered university students and their ID card barcode identifiers."
+    },
+    "/parcels/{parcelId}": {
+      "schema": { "$ref": "#/entities/Parcel" },
+      "description": "Incoming and collected campus parcel records."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/DailyCounter" },
+      "description": "Atomic daily parcel code counters keyed as parcels_{campusId}_{YYYYMMDD}."
+    },
+    "/couriers/{courierId}": {
+      "schema": { "$ref": "#/entities/Courier" },
+      "description": "Active courier services and logos."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CampusSettings" },
+      "description": "Singleton campus desk configuration (campus)."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable operational audit logs."
+    }
+  }
+}

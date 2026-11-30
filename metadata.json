@@ -1,0 +1,10 @@
+{
+  "name": "Campus Parcel Manager",
+  "description": "Digital campus parcel intake, barcode retrieval, and desk operations platform for colleges and universities.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

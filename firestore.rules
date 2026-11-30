@@ -1,0 +1,541 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Primitive Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(id) {
+      return id is string && id.size() >= 3 && id.size() <= 200 && id.matches('^[a-zA-Z0-9_.@\\-+]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'satyankargoelnbd@gmail.com';
+    }
+
+    function userExists() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (userExists() && userDoc().active == true && userDoc().role == 'ADMIN');
+    }
+
+    function isStaff() {
+      return isBootstrappedOwner() || (userExists() && userDoc().active == true && userDoc().role in ['ADMIN', 'OPERATOR']);
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalId(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() >= 2 && data[field].size() <= maxLen && data[field].matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'active', 'campusId', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role in ['ADMIN', 'OPERATOR']
+        && data.active is bool
+        && isOptionalId(data, 'campusId', 64)
+        && isOptionalString(data, 'photoURL', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'active', 'invitedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'active', 'invitedBy', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.role in ['ADMIN', 'OPERATOR']
+        && data.active is bool
+        && data.invitedBy is string && data.invitedBy.size() >= 1 && data.invitedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['studentId', 'studentName', 'course', 'department', 'yearBatch', 'barcodeValue', 'isActive', 'createdAt', 'updatedAt', 'createdBy'])
+        && data.keys().hasOnly(['studentId', 'studentName', 'name', 'course', 'department', 'yearBatch', 'barcodeValue', 'contactNumber', 'isActive', 'campusId', 'createdAt', 'updatedAt', 'createdBy'])
+        && data.studentId is string && data.studentId.size() >= 2 && data.studentId.size() <= 64 && data.studentId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && isOptionalString(data, 'name', 120)
+        && data.course is string && data.course.size() <= 100
+        && data.department is string && data.department.size() <= 100
+        && data.yearBatch is string && data.yearBatch.size() <= 40
+        && data.barcodeValue is string && data.barcodeValue.size() >= 2 && data.barcodeValue.size() <= 128 && data.barcodeValue.matches('^[a-zA-Z0-9_\\-./]+$')
+        && isOptionalString(data, 'contactNumber', 30)
+        && data.isActive is bool
+        && isOptionalId(data, 'campusId', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidParcel(data) {
+      return data.keys().hasAll([
+          'parcelId', 'parcelCode', 'campusId', 'dateKey', 'sequenceNumber',
+          'studentId', 'studentName', 'courierId', 'courierName',
+          'receivedAt', 'updatedAt', 'status', 'registeredBy', 'registeredByUid'
+        ])
+        && data.keys().hasOnly([
+          'parcelId', 'parcelCode', 'campusId', 'dateKey', 'sequenceNumber',
+          'studentId', 'studentName', 'courierId', 'courierName',
+          'receivedAt', 'updatedAt', 'status', 'collectedAt',
+          'registeredBy', 'registeredByUid', 'collectedBy', 'collectedByUid'
+        ])
+        && isValidId(data.parcelId)
+        && data.parcelCode is string && data.parcelCode.size() >= 12 && data.parcelCode.size() <= 16 && data.parcelCode.matches('^[0-9]{8}-[0-9]{3,}$')
+        && data.campusId is string && data.campusId.size() >= 2 && data.campusId.size() <= 64 && data.campusId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.dateKey is string && data.dateKey.size() == 8 && data.dateKey.matches('^[0-9]{8}$')
+        && data.sequenceNumber is int && data.sequenceNumber >= 1 && data.sequenceNumber <= 999999
+        && data.studentId is string && data.studentId.size() >= 2 && data.studentId.size() <= 64 && data.studentId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.courierId is string && data.courierId.size() >= 1 && data.courierId.size() <= 64 && data.courierId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.courierName is string && data.courierName.size() >= 1 && data.courierName.size() <= 80
+        && data.receivedAt is timestamp
+        && data.updatedAt is timestamp
+        && data.status in ['NOT_COLLECTED', 'COLLECTED']
+        && data.registeredBy is string && data.registeredBy.size() >= 1 && data.registeredBy.size() <= 120
+        && isValidId(data.registeredByUid)
+        && (data.status == 'NOT_COLLECTED'
+            ? (!('collectedAt' in data) || data.collectedAt == null)
+              && (!('collectedBy' in data) || data.collectedBy == null || data.collectedBy == '')
+              && (!('collectedByUid' in data) || data.collectedByUid == null || data.collectedByUid == '')
+            : ('collectedAt' in data && data.collectedAt is timestamp)
+              && ('collectedBy' in data && data.collectedBy is string && data.collectedBy.size() >= 1 && data.collectedBy.size() <= 120)
+              && ('collectedByUid' in data && isValidId(data.collectedByUid)));
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['campusId', 'dateKey', 'lastNumber', 'updatedAt'])
+        && data.keys().hasOnly(['campusId', 'dateKey', 'lastNumber', 'updatedAt'])
+        && data.campusId is string && data.campusId.size() >= 2 && data.campusId.size() <= 64 && data.campusId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.dateKey is string && data.dateKey.size() == 8 && data.dateKey.matches('^[0-9]{8}$')
+        && data.lastNumber is int && data.lastNumber >= 1 && data.lastNumber <= 999999
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourier(data) {
+      return data.keys().hasAll(['courierId', 'courierName', 'brandColor', 'isOther', 'isDefault', 'isActive', 'sortOrder', 'createdAt'])
+        && data.keys().hasOnly(['courierId', 'courierName', 'name', 'brandColor', 'logoUrl', 'logoDataUrl', 'isOther', 'isDefault', 'isActive', 'active', 'sortOrder', 'createdAt'])
+        && isValidId(data.courierId) && data.courierId.size() <= 64
+        && data.courierName is string && data.courierName.size() >= 1 && data.courierName.size() <= 60
+        && isOptionalString(data, 'name', 60)
+        && data.brandColor is string && data.brandColor.size() >= 1 && data.brandColor.size() <= 20
+        && isOptionalString(data, 'logoUrl', 150000)
+        && isOptionalString(data, 'logoDataUrl', 150000)
+        && data.isOther is bool
+        && data.isDefault is bool
+        && data.isActive is bool
+        && isOptionalBool(data, 'active')
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCampusSettings(data) {
+      return data.keys().hasAll([
+          'campusId', 'campusName', 'deskLocation', 'contactEmail', 'codePrefixFormat',
+          'adminInitialized', 'primaryAdminUid', 'seededDefaults', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'campusId', 'campusName', 'deskLocation', 'contactEmail', 'codePrefixFormat',
+          'adminInitialized', 'primaryAdminUid', 'seededDefaults', 'updatedAt', 'updatedBy'
+        ])
+        && data.campusId is string && data.campusId.size() >= 2 && data.campusId.size() <= 64 && data.campusId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.campusName is string && data.campusName.size() >= 1 && data.campusName.size() <= 120
+        && data.deskLocation is string && data.deskLocation.size() <= 120
+        && data.contactEmail is string && data.contactEmail.size() <= 150
+        && data.codePrefixFormat == 'YYYYMMDD-NNN'
+        && data.adminInitialized is bool
+        && isValidId(data.primaryAdminUid)
+        && data.seededDefaults is bool
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['logId', 'actionType', 'entityType', 'relatedRecordId', 'summary', 'userId', 'userEmail', 'actorName', 'actorRole', 'timestamp'])
+        && data.keys().hasOnly(['logId', 'actionType', 'entityType', 'relatedRecordId', 'summary', 'userId', 'userEmail', 'actorName', 'actorRole', 'timestamp'])
+        && isValidId(data.logId)
+        && data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 64
+        && data.entityType in ['PARCEL', 'STUDENT', 'COURIER', 'USER', 'SETTINGS', 'SYSTEM']
+        && data.relatedRecordId is string && data.relatedRecordId.size() >= 1 && data.relatedRecordId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 200
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.actorRole in ['ADMIN', 'OPERATOR']
+        && data.timestamp is timestamp;
+    }
+
+    function isValidAccessRequest(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'status', 'attemptCount', 'requestedAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'name', 'photoURL', 'note', 'status', 'attemptCount',
+          'requestedAt', 'updatedAt', 'assignedRole', 'reviewedBy', 'reviewedByName',
+          'reviewedAt', 'reviewNote'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'note', 300)
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+        && data.attemptCount is int && data.attemptCount >= 1 && data.attemptCount <= 1000
+        && data.requestedAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('reviewNote' in data) || data.reviewNote == null || (data.reviewNote is string && data.reviewNote.size() <= 300))
+        && (data.status == 'PENDING'
+            ? (!('assignedRole' in data) || data.assignedRole == null)
+              && (!('reviewedBy' in data) || data.reviewedBy == null)
+              && (!('reviewedByName' in data) || data.reviewedByName == null)
+              && (!('reviewedAt' in data) || data.reviewedAt == null)
+            : data.status == 'APPROVED'
+              ? ('assignedRole' in data && data.assignedRole in ['ADMIN', 'OPERATOR'])
+                && ('reviewedBy' in data && isValidId(data.reviewedBy))
+                && ('reviewedByName' in data && data.reviewedByName is string && data.reviewedByName.size() >= 1 && data.reviewedByName.size() <= 120)
+                && ('reviewedAt' in data && data.reviewedAt is timestamp)
+              : (!('assignedRole' in data) || data.assignedRole == null)
+                && ('reviewedBy' in data && isValidId(data.reviewedBy))
+                && ('reviewedByName' in data && data.reviewedByName is string && data.reviewedByName.size() >= 1 && data.reviewedByName.size() <= 120)
+                && ('reviewedAt' in data && data.reviewedAt is timestamp));
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{uid} - Staff directory & RBAC (PII isolated)
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isBootstrappedOwner() && uid == request.auth.uid && incoming().role == 'ADMIN' && incoming().active == true)
+          || (uid == request.auth.uid
+              && incoming().email.lower() == request.auth.token.email.lower()
+              && exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower()))
+              && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.active == true
+              && incoming().role == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.role
+              && incoming().active == true)
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (request.auth.uid == uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL', 'updatedAt'])
+              && incoming().role == existing().role
+              && incoming().active == existing().active
+              && incoming().email == existing().email)
+        );
+
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /staffInvites/{emailId} - Admin-managed pre-approvals
+    // -------------------------------------------------------------------------
+    match /staffInvites/{emailId} {
+      allow get: if isVerifiedUser() && isValidEmailKey(emailId)
+        && (emailId == request.auth.token.email.lower() || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidEmailKey(emailId)
+        && isValidStaffInvite(incoming())
+        && incoming().email.lower() == emailId
+        && incoming().invitedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidEmailKey(emailId)
+        && isValidStaffInvite(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'invitedBy']);
+
+      allow delete: if isAdmin() && isValidEmailKey(emailId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /accessRequests/{uid} - Automatic sign-in access requests & Admin review
+    // -------------------------------------------------------------------------
+    match /accessRequests/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidAccessRequest(incoming())
+        && uid == request.auth.uid
+        && incoming().uid == uid
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().status == 'PENDING'
+        && incoming().attemptCount == 1
+        && incoming().requestedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidAccessRequest(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().requestedAt == existing().requestedAt
+            && incoming().attemptCount == existing().attemptCount
+            && incoming().status in ['APPROVED', 'REJECTED']
+            && incoming().reviewedBy == request.auth.uid
+            && incoming().reviewedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'assignedRole', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'reviewNote', 'updatedAt'
+            ]))
+          || (request.auth.uid == uid
+            && existing().status == 'PENDING'
+            && incoming().status == 'PENDING'
+            && incoming().requestedAt == existing().requestedAt
+            && incoming().attemptCount == existing().attemptCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'photoURL', 'note', 'updatedAt'
+            ]))
+          || (request.auth.uid == uid
+            && (existing().status == 'REJECTED'
+                || (existing().status == 'APPROVED' && !exists(/databases/$(database)/documents/users/$(uid))))
+            && incoming().status == 'PENDING'
+            && incoming().requestedAt == request.time
+            && incoming().attemptCount == existing().attemptCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'photoURL', 'note', 'status', 'attemptCount', 'requestedAt', 'updatedAt',
+              'assignedRole', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'reviewNote'
+            ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // /students/{studentId} - Campus student directory (Admin managed)
+    // -------------------------------------------------------------------------
+    match /students/{studentId} {
+      allow get, list: if isStaff();
+
+      allow create: if isAdmin()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().studentId == studentId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().studentId == existing().studentId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'name', 'course', 'department', 'yearBatch', 'barcodeValue', 'contactNumber', 'isActive', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /counters/{counterId} - Campus-scoped atomic daily parcel counters
+    // -------------------------------------------------------------------------
+    match /counters/{counterId} {
+      allow get, list: if isStaff();
+
+      allow create: if isStaff()
+        && isValidId(counterId)
+        && isValidCounter(incoming())
+        && counterId == ('parcels_' + incoming().campusId + '_' + incoming().dateKey)
+        && incoming().lastNumber == 1
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(counterId)
+        && isValidCounter(incoming())
+        && incoming().campusId == existing().campusId
+        && incoming().dateKey == existing().dateKey
+        && incoming().lastNumber == existing().lastNumber + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastNumber', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /parcels/{parcelId} - Parcel records (non-deletable audit trail)
+    // -------------------------------------------------------------------------
+    match /parcels/{parcelId} {
+      allow get, list: if isStaff();
+
+      allow create: if isStaff()
+        && isValidId(parcelId)
+        && isValidParcel(incoming())
+        && incoming().parcelId == parcelId
+        && incoming().registeredByUid == request.auth.uid
+        && incoming().status == 'NOT_COLLECTED'
+        && (isAdmin() ? incoming().receivedAt <= request.time : incoming().receivedAt == request.time)
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+        && (!('isActive' in get(/databases/$(database)/documents/students/$(incoming().studentId)).data)
+            || get(/databases/$(database)/documents/students/$(incoming().studentId)).data.isActive == true)
+        && exists(/databases/$(database)/documents/couriers/$(incoming().courierId))
+        && getAfter(/databases/$(database)/documents/counters/$('parcels_' + incoming().campusId + '_' + incoming().dateKey)).data.lastNumber == incoming().sequenceNumber;
+
+      allow update: if isStaff()
+        && isValidId(parcelId)
+        && isValidParcel(incoming())
+        && incoming().parcelId == existing().parcelId
+        && incoming().parcelCode == existing().parcelCode
+        && (!('campusId' in existing()) || incoming().campusId == existing().campusId)
+        && incoming().dateKey == existing().dateKey
+        && incoming().sequenceNumber == existing().sequenceNumber
+        && incoming().studentId == existing().studentId
+        && incoming().courierId == existing().courierId
+        && incoming().receivedAt == existing().receivedAt
+        && incoming().registeredBy == existing().registeredBy
+        && incoming().registeredByUid == existing().registeredByUid
+        && incoming().updatedAt == request.time
+        && (
+          (existing().status == 'NOT_COLLECTED'
+            && incoming().status == 'COLLECTED'
+            && incoming().collectedAt == request.time
+            && incoming().collectedByUid == request.auth.uid
+            && (
+              ('campusId' in existing()
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'collectedAt', 'collectedBy', 'collectedByUid', 'updatedAt']))
+              || (!('campusId' in existing())
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'collectedAt', 'collectedBy', 'collectedByUid', 'updatedAt', 'campusId']))
+            ))
+          || (isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'collectedAt', 'collectedBy', 'collectedByUid', 'studentName', 'courierName', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /couriers/{courierId} - Courier catalog (Admin managed)
+    // -------------------------------------------------------------------------
+    match /couriers/{courierId} {
+      allow get, list: if isStaff();
+
+      allow create: if isAdmin()
+        && isValidId(courierId)
+        && isValidCourier(incoming())
+        && incoming().courierId == courierId
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(courierId)
+        && isValidCourier(incoming())
+        && incoming().courierId == existing().courierId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courierName', 'name', 'brandColor', 'logoUrl', 'logoDataUrl', 'isActive', 'active', 'sortOrder', 'isOther']);
+
+      allow delete: if isAdmin() && isValidId(courierId) && existing().isOther == false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /settings/{settingId} - Campus settings & protected owner bootstrap
+    // -------------------------------------------------------------------------
+    match /settings/{settingId} {
+      allow get: if isVerifiedUser() && settingId == 'campus';
+      allow list: if isAdmin();
+
+      allow create: if isBootstrappedOwner()
+        && settingId == 'campus'
+        && isValidCampusSettings(incoming())
+        && incoming().adminInitialized == true
+        && incoming().primaryAdminUid == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/settings/campus);
+
+      allow update: if isAdmin()
+        && settingId == 'campus'
+        && isValidCampusSettings(incoming())
+        && incoming().adminInitialized == true
+        && incoming().primaryAdminUid == existing().primaryAdminUid
+        && (!('campusId' in existing()) || incoming().campusId == existing().campusId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['campusId', 'campusName', 'deskLocation', 'contactEmail', 'codePrefixFormat', 'seededDefaults', 'updatedAt', 'updatedBy']);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /activityLogs/{logId} - Immutable audit trail (Admin read, Staff append)
+    // -------------------------------------------------------------------------
+    match /activityLogs/{logId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isStaff()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().logId == logId
+        && incoming().userId == request.auth.uid
+        && incoming().timestamp == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
