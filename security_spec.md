@@ -16,6 +16,7 @@
    - Activity logs are append-only (`allow update, delete: if false`) and readable only by Admins.
 6. **PII Isolation**: Staff emails in `/users/{uid}`, `/staffInvites/{emailId}`, and `/accessRequests/{uid}` are readable only by the matching user or an `ADMIN`.
 7. **Access Request Self-Approval Prevention**: Uninvited verified users may only create `/accessRequests/{ownUid}` with `status: 'PENDING'`, `attemptCount: 1`, and no `assignedRole`/`reviewedBy` fields; only an `ADMIN` can transition requests to `'APPROVED'` or `'REJECTED'`. Rejected users may only reset their own request back to `'PENDING'` with an incremented `attemptCount`.
+8. **Pre-Login Survey Vote Isolation**: Public visitors on the concept landing page may only `create` immutable `/campusSurveyVotes/{voteId}` entries containing strictly `voteId`, `vote` (`'YES'` | `'NO'`), `campusId`, and `createdAt == request.time`. Only `ADMIN` users can read, list, or clear survey votes.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Expected: PERMISSION_DENIED)
 1. **Unauthenticated Read**: `get(/parcels/p1)` with `auth = null`.

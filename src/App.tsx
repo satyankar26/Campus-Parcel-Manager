@@ -39,6 +39,7 @@ import {
   AccessRequestRecord,
   ActivityLogRecord,
   CampusSettings,
+  CampusSurveyVoteRecord,
   CourierRecord,
   DEFAULT_CAMPUS_ID,
   NavView,
@@ -87,6 +88,7 @@ function MainApp() {
   const [staffUsers, setStaffUsers] = useState<UserProfile[]>([]);
   const [staffInvites, setStaffInvites] = useState<StaffInvite[]>([]);
   const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
+  const [surveyVotes, setSurveyVotes] = useState<CampusSurveyVoteRecord[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLogRecord[]>([]);
 
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
@@ -204,6 +206,7 @@ function MainApp() {
         setStaffUsers([]);
         setStaffInvites([]);
         setAccessRequests([]);
+        setSurveyVotes([]);
         setActivityLogs([]);
         setNotifDrawerOpen(false);
         seenPendingMapRef.current.clear();
@@ -333,6 +336,7 @@ function MainApp() {
     let unsubUsers = () => {};
     let unsubInvites = () => {};
     let unsubAccessRequests = () => {};
+    let unsubSurveyVotes = () => {};
     let unsubLogs = () => {};
 
     if (userProfile.role === 'ADMIN') {
@@ -429,6 +433,16 @@ function MainApp() {
         }
       );
 
+      unsubSurveyVotes = onSnapshot(
+        query(collection(db, 'campusSurveyVotes'), orderBy('createdAt', 'desc'), limit(500)),
+        (snapshot) => {
+          setSurveyVotes(snapshot.docs.map((d) => d.data() as CampusSurveyVoteRecord));
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, 'campusSurveyVotes');
+        }
+      );
+
       unsubLogs = onSnapshot(
         query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(200)),
         (snapshot) => {
@@ -449,6 +463,7 @@ function MainApp() {
       unsubUsers();
       unsubInvites();
       unsubAccessRequests();
+      unsubSurveyVotes();
       unsubLogs();
     };
   }, [userProfile, activeCampusId, todayKey, notify]);
@@ -658,6 +673,7 @@ function MainApp() {
           staffUsers={staffUsers}
           staffInvites={staffInvites}
           accessRequests={accessRequests}
+          surveyVotes={surveyVotes}
           activityLogs={activityLogs}
           requestedTab={requestedSettingsTab}
           onClearRequestedTab={() => setRequestedSettingsTab(null)}

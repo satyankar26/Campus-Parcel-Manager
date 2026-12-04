@@ -243,6 +243,15 @@ service cloud.firestore {
                 && ('reviewedAt' in data && data.reviewedAt is timestamp));
     }
 
+    function isValidCampusSurveyVote(data) {
+      return data.keys().hasAll(['voteId', 'vote', 'campusId', 'createdAt'])
+        && data.keys().hasOnly(['voteId', 'vote', 'campusId', 'createdAt'])
+        && isValidId(data.voteId)
+        && data.vote in ['YES', 'NO']
+        && data.campusId is string && data.campusId.size() >= 2 && data.campusId.size() <= 64 && data.campusId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // /users/{uid} - Staff directory & RBAC (PII isolated)
     // -------------------------------------------------------------------------
@@ -536,6 +545,21 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /campusSurveyVotes/{voteId} - Public write-only interest votes (Admin read)
+    // -------------------------------------------------------------------------
+    match /campusSurveyVotes/{voteId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isValidId(voteId)
+        && isValidCampusSurveyVote(incoming())
+        && incoming().voteId == voteId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(voteId);
     }
   }
 }

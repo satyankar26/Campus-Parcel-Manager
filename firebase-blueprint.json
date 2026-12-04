@@ -531,6 +531,34 @@
         }
       },
       "required": ["uid", "email", "name", "status", "attemptCount", "requestedAt", "updatedAt"]
+    },
+    "CampusSurveyVote": {
+      "title": "CampusSurveyVote",
+      "description": "Pre-login visitor interest vote cast from the campus concept landing page.",
+      "type": "object",
+      "properties": {
+        "voteId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "vote": {
+          "type": "string",
+          "enum": ["YES", "NO"]
+        },
+        "campusId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["voteId", "vote", "campusId", "createdAt"]
     }
   },
   "firestore": {
@@ -569,6 +597,10 @@
     "/activityLogs/{logId}": {
       "schema": { "$ref": "#/entities/ActivityLog" },
       "description": "Immutable operational audit logs."
+    },
+    "/campusSurveyVotes/{voteId}": {
+      "schema": { "$ref": "#/entities/CampusSurveyVote" },
+      "description": "Anonymous pre-login campus interest survey votes (write-only for visitors, readable by Admins)."
     }
   }
 }

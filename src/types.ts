@@ -56,6 +56,15 @@ export interface AccessRequestRecord {
   reviewNote?: string | null;
 }
 
+export type SurveyVoteChoice = 'YES' | 'NO';
+
+export interface CampusSurveyVoteRecord {
+  voteId: string;
+  vote: SurveyVoteChoice;
+  campusId: string;
+  createdAt: Timestamp;
+}
+
 export interface StudentRecord {
   studentId: string;
   studentName: string;

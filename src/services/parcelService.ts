@@ -27,6 +27,7 @@ import {
   AccessRequestRecord,
   ActivityLogRecord,
   CampusSettings,
+  CampusSurveyVoteRecord,
   CourierRecord,
   DEFAULT_CAMPUS_ID,
   DEFAULT_CAMPUS_NAME,
@@ -34,6 +35,7 @@ import {
   ParcelRecord,
   StaffInvite,
   StudentRecord,
+  SurveyVoteChoice,
   UserProfile,
   UserRole,
   VALIDATION_LIMITS,
@@ -1169,6 +1171,56 @@ export async function rejectAccessRequest(params: {
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `accessRequests/${request.uid}`);
+  }
+}
+
+export async function submitCampusSurveyVote(
+  vote: SurveyVoteChoice,
+  campusId = DEFAULT_CAMPUS_ID
+): Promise<{ voteId: string; vote: SurveyVoteChoice; campusId: string }> {
+  const voteId = generateDocId('vote');
+  const cleanCampusId = (campusId || DEFAULT_CAMPUS_ID).trim() || DEFAULT_CAMPUS_ID;
+  try {
+    await setDoc(doc(db, 'campusSurveyVotes', voteId), {
+      voteId,
+      vote,
+      campusId: cleanCampusId,
+      createdAt: serverTimestamp(),
+    });
+    return { voteId, vote, campusId: cleanCampusId };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `campusSurveyVotes/${voteId}`);
+  }
+}
+
+export async function clearCampusSurveyVotes(
+  votes: CampusSurveyVoteRecord[],
+  actor: UserProfile
+): Promise<void> {
+  if (votes.length === 0) return;
+  try {
+    for (let i = 0; i < votes.length; i += 400) {
+      const chunk = votes.slice(i, i + 400);
+      const batch = writeBatch(db);
+      for (const v of chunk) {
+        batch.delete(doc(db, 'campusSurveyVotes', v.voteId));
+      }
+      await batch.commit();
+    }
+    const logId = generateDocId('log');
+    await setDoc(
+      doc(db, 'activityLogs', logId),
+      buildActivityLog({
+        logId,
+        actionType: 'SURVEY_VOTES_CLEARED',
+        entityType: 'SETTINGS',
+        relatedRecordId: 'campusSurveyVotes',
+        summary: `Cleared ${votes.length} campus interest survey response(s)`,
+        actor,
+      })
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'campusSurveyVotes');
   }
 }
 

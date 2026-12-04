@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
+import QRCode from 'qrcode';
 import {
   PackageCheck,
   ShieldAlert,
@@ -9,13 +10,22 @@ import {
   CheckCircle2,
   Send,
   RefreshCw,
+  ArrowLeft,
+  ArrowRight,
+  Lock,
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { interpolate, useTranslation } from '../lib/i18n';
 import { formatDateTime, extractReadableError } from '../lib/utils';
-import { AccessRequestRecord, VALIDATION_LIMITS } from '../types';
+import {
+  AccessRequestRecord,
+  DEFAULT_CAMPUS_ID,
+  SurveyVoteChoice,
+  VALIDATION_LIMITS,
+} from '../types';
 import {
   resubmitAccessRequest,
+  submitCampusSurveyVote,
   updateAccessRequestNote,
 } from '../services/parcelService';
 
@@ -35,6 +45,8 @@ interface LoginScreenProps {
   onAccessApproved?: () => void;
 }
 
+const VOTE_STORAGE_KEY = 'cpm_campus_vote';
+
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   loading,
   error,
@@ -44,6 +56,42 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onAccessApproved,
 }) => {
   const { lang, setLang, t } = useTranslation();
+  const [showStaffLogin, setShowStaffLogin] = useState(false);
+
+  const [submittingVote, setSubmittingVote] = useState<SurveyVoteChoice | null>(null);
+  const [recordedVote, setRecordedVote] = useState<SurveyVoteChoice | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(VOTE_STORAGE_KEY);
+      return saved === 'YES' || saved === 'NO' ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [voteError, setVoteError] = useState('');
+  const [surveyQrUrl, setSurveyQrUrl] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let active = true;
+    QRCode.toDataURL(window.location.href, {
+      width: 240,
+      margin: 1,
+      color: {
+        dark: '#0B123C',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setSurveyQrUrl(url);
+      })
+      .catch(() => {
+        // Leave placeholder visible if QR generation fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const [liveRequest, setLiveRequest] = useState<AccessRequestRecord | null>(
     accessDeniedState?.request || null
   );
@@ -78,6 +126,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     );
     return () => unsub();
   }, [accessDeniedState?.type, accessDeniedState?.uid, onAccessApproved]);
+
+  const handleCastVote = async (choice: SurveyVoteChoice) => {
+    if (submittingVote) return;
+    setSubmittingVote(choice);
+    setVoteError('');
+    try {
+      await submitCampusSurveyVote(choice, DEFAULT_CAMPUS_ID);
+      setRecordedVote(choice);
+      try {
+        sessionStorage.setItem(VOTE_STORAGE_KEY, choice);
+      } catch {
+        // ignore sessionStorage restrictions
+      }
+    } catch (err) {
+      setVoteError(extractReadableError(err) || t.landing.voteError);
+    } finally {
+      setSubmittingVote(null);
+    }
+  };
 
   const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +187,172 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   const requestStatus = liveRequest?.status || 'PENDING';
+
+  // Landing view: shown to unauthenticated visitors before clicking Staff Sign In
+  if (!accessDeniedState && !showStaffLogin) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-[#E4EEFF] via-[#EDF4FF] to-slate-50 flex flex-col items-center justify-center px-4 py-6 sm:py-8">
+        <div className="w-full max-w-[440px] space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                <PackageCheck className="w-4 h-4" />
+              </div>
+              <span className="text-xs font-semibold text-slate-700 truncate">
+                {t.app.name}
+              </span>
+            </div>
+
+            <div className="inline-flex items-center p-0.5 bg-white/80 border border-blue-200/70 rounded-lg shrink-0">
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  lang === 'en' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('hi')}
+                className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  lang === 'hi' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                हिन्दी
+              </button>
+            </div>
+          </div>
+
+          {/* Centered Concept Poster with Overlaid Interactive Buttons & Live QR */}
+          <div className="relative w-full rounded-2xl overflow-hidden border border-slate-300/70 shadow-lg bg-[#0B123C]">
+            <img
+              src="/assets/aistudio/IMT_Ghaziabad_Campus_Parcel_Poster_1909d049.png"
+              alt={t.landing.posterAlt}
+              className="block w-full h-auto select-none pointer-events-none"
+            />
+
+            {/* Left Overlay: "YES, I'M INTERESTED" */}
+            <button
+              type="button"
+              disabled={submittingVote !== null}
+              onClick={() => handleCastVote('YES')}
+              aria-label={t.landing.yesAria}
+              aria-pressed={recordedVote === 'YES'}
+              style={{
+                left: '6.35%',
+                top: '92.75%',
+                width: '24.5%',
+                height: '3.4%',
+              }}
+              className={`absolute rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60 active:scale-[0.98] disabled:cursor-wait before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 ${
+                recordedVote === 'YES'
+                  ? 'ring-3 ring-white bg-amber-300/15'
+                  : 'hover:bg-white/10 hover:ring-2 hover:ring-white/80'
+              }`}
+            >
+              {submittingVote === 'YES' && (
+                <Loader2 className="w-3.5 h-3.5 text-slate-900 animate-spin" />
+              )}
+            </button>
+
+            {/* Right Overlay: "NO, I'M NOT INTERESTED" */}
+            <button
+              type="button"
+              disabled={submittingVote !== null}
+              onClick={() => handleCastVote('NO')}
+              aria-label={t.landing.noAria}
+              aria-pressed={recordedVote === 'NO'}
+              style={{
+                left: '32.0%',
+                top: '92.75%',
+                width: '27.8%',
+                height: '3.4%',
+              }}
+              className={`absolute rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60 active:scale-[0.98] disabled:cursor-wait before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 ${
+                recordedVote === 'NO'
+                  ? 'ring-3 ring-amber-300 bg-white/10'
+                  : 'hover:bg-white/10 hover:ring-2 hover:ring-white/75'
+              }`}
+            >
+              {submittingVote === 'NO' && (
+                <Loader2 className="w-3.5 h-3.5 text-white animate-spin" />
+              )}
+            </button>
+
+            {/* Bottom-Right Overlay: Live Page QR Code */}
+            {surveyQrUrl && (
+              <div
+                style={{
+                  left: '79.35%',
+                  top: '86.77%',
+                  width: '14.15%',
+                  height: '9.69%',
+                }}
+                className="absolute bg-white rounded-[8px] p-[3px] flex items-center justify-center pointer-events-none"
+              >
+                <img
+                  src={surveyQrUrl}
+                  alt="Scan to vote QR code"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Vote Confirmation / Status Feedback */}
+          {submittingVote && (
+            <div className="p-3.5 rounded-xl bg-white border border-blue-200 flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
+              <span>{t.landing.savingVote}</span>
+            </div>
+          )}
+
+          {!submittingVote && recordedVote && (
+            <div
+              className={`p-4 rounded-xl border flex items-start gap-3 ${
+                recordedVote === 'YES'
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-white border-slate-200'
+              }`}
+            >
+              <CheckCircle2
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  recordedVote === 'YES' ? 'text-emerald-600' : 'text-blue-600'
+                }`}
+              />
+              <div className="text-xs min-w-0">
+                <p className="font-semibold text-slate-900 text-sm">
+                  {recordedVote === 'YES' ? t.landing.recordedYes : t.landing.recordedNo}
+                </p>
+                <p className="mt-0.5 text-slate-600">{t.landing.recordedSub}</p>
+              </div>
+            </div>
+          )}
+
+          {voteError && (
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+              {voteError}
+            </div>
+          )}
+
+          {/* Staff Sign-In Entry Link Below Poster */}
+          <div className="pt-1 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowStaffLogin(true)}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[46px] bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors cursor-pointer"
+            >
+              <Lock className="w-4 h-4 text-blue-600" />
+              <span>{t.landing.staffSignInBtn}</span>
+              <ArrowRight className="w-4 h-4 text-slate-400" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-6">
@@ -385,7 +618,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               )}
             </button>
 
-            <div className="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500 leading-relaxed">
+            <button
+              type="button"
+              onClick={() => setShowStaffLogin(false)}
+              className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              {t.landing.backToLanding}
+            </button>
+
+            <div className="mt-5 pt-5 border-t border-slate-100 text-xs text-slate-500 leading-relaxed">
               {t.login.firstUserNote}
             </div>
           </>

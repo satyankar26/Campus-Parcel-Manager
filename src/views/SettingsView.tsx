@@ -14,11 +14,13 @@ import {
   UserCheck,
   XCircle,
   Clock,
+  BarChart3,
 } from 'lucide-react';
 import {
   AccessRequestRecord,
   ActivityLogRecord,
   CampusSettings,
+  CampusSurveyVoteRecord,
   CourierRecord,
   StaffInvite,
   UserProfile,
@@ -27,6 +29,7 @@ import {
 } from '../types';
 import {
   addCourierService,
+  clearCampusSurveyVotes,
   inviteStaffMember,
   loadSampleCampusData,
   removeCourierService,
@@ -50,6 +53,7 @@ interface SettingsViewProps {
   staffUsers: UserProfile[];
   staffInvites: StaffInvite[];
   accessRequests: AccessRequestRecord[];
+  surveyVotes: CampusSurveyVoteRecord[];
   activityLogs: ActivityLogRecord[];
   requestedTab?: SettingsTab | null;
   onClearRequestedTab?: () => void;
@@ -58,7 +62,7 @@ interface SettingsViewProps {
   onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
-export type SettingsTab = 'couriers' | 'staff' | 'campus' | 'logs';
+export type SettingsTab = 'couriers' | 'staff' | 'campus' | 'survey' | 'logs';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   user,
@@ -67,6 +71,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   staffUsers,
   staffInvites,
   accessRequests,
+  surveyVotes,
   activityLogs,
   requestedTab,
   onClearRequestedTab,
@@ -79,6 +84,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [activeTab, setActiveTab] = useState<SettingsTab>('couriers');
   const [busyRequestUid, setBusyRequestUid] = useState<string | null>(null);
   const [rejectNotes, setRejectNotes] = useState<Record<string, string>>({});
+  const [clearingVotes, setClearingVotes] = useState(false);
 
   const [newCourierName, setNewCourierName] = useState('');
   const [newCourierColor, setNewCourierColor] = useState('#2563EB');
@@ -310,6 +316,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const yesVotesCount = surveyVotes.filter((v) => v.vote === 'YES').length;
+  const noVotesCount = surveyVotes.filter((v) => v.vote === 'NO').length;
+  const totalVotesCount = surveyVotes.length;
+  const yesPct = totalVotesCount > 0 ? Math.round((yesVotesCount / totalVotesCount) * 100) : 0;
+  const noPct = totalVotesCount > 0 ? 100 - yesPct : 0;
+
+  const handleClearSurvey = async () => {
+    if (clearingVotes || surveyVotes.length === 0) return;
+    setClearingVotes(true);
+    try {
+      await clearCampusSurveyVotes(surveyVotes, user);
+      onNotify('info', t.settings.surveyClearedToast);
+    } catch (err) {
+      onNotify('error', t.settings.surveyClearBtn, extractReadableError(err));
+    } finally {
+      setClearingVotes(false);
+    }
+  };
+
   const tabs: Array<{
     id: SettingsTab;
     label: string;
@@ -324,6 +349,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       badgeCount: pendingRequests.length > 0 ? pendingRequests.length : undefined,
     },
     { id: 'campus', label: t.settings.tabCampus, icon: Building2 },
+    { id: 'survey', label: t.settings.tabSurvey, icon: BarChart3 },
     { id: 'logs', label: t.settings.tabLogs, icon: ScrollText },
   ];
 
@@ -1013,7 +1039,128 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Tab 4: Activity Logs */}
+      {/* Tab 4: Campus Interest Survey Tally */}
+      {activeTab === 'survey' && (
+        <div className="space-y-6">
+          <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 font-display">
+                  {t.settings.surveyTitle}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">{t.settings.surveySub}</p>
+              </div>
+
+              {totalVotesCount > 0 && (
+                <button
+                  type="button"
+                  disabled={clearingVotes}
+                  onClick={handleClearSurvey}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-60 cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                >
+                  {clearingVotes ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  {clearingVotes ? t.settings.surveyClearingBtn : t.settings.surveyClearBtn}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                <p className="text-xs font-medium text-slate-500">
+                  {t.settings.surveyTotalVotes}
+                </p>
+                <p className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums font-display">
+                  {totalVotesCount}
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50">
+                <p className="text-xs font-medium text-emerald-800">
+                  {t.settings.surveyYesLabel}
+                </p>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-emerald-900 tabular-nums font-display">
+                    {yesVotesCount}
+                  </span>
+                  <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+                    {yesPct}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-slate-200 bg-white">
+                <p className="text-xs font-medium text-slate-600">
+                  {t.settings.surveyNoLabel}
+                </p>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-slate-900 tabular-nums font-display">
+                    {noVotesCount}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                    {noPct}%
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {totalVotesCount > 0 && (
+              <div className="space-y-1.5">
+                <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                  <div
+                    className="bg-blue-600 transition-all duration-200"
+                    style={{ width: `${yesPct}%` }}
+                  />
+                  <div
+                    className="bg-slate-300 transition-all duration-200"
+                    style={{ width: `${noPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200">
+              <h3 className="text-sm font-semibold text-slate-900 font-display">
+                {interpolate(t.settings.surveyRecentTitle, { count: totalVotesCount })}
+              </h3>
+            </div>
+            {surveyVotes.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                {t.settings.surveyNoVotes}
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {surveyVotes.slice(0, 50).map((item) => (
+                  <div
+                    key={item.voteId}
+                    className="px-5 py-3 flex items-center justify-between gap-4 text-xs"
+                  >
+                    <span
+                      className={`font-semibold ${
+                        item.vote === 'YES' ? 'text-emerald-700' : 'text-slate-700'
+                      }`}
+                    >
+                      {item.vote === 'YES'
+                        ? t.settings.surveyYesLabel
+                        : t.settings.surveyNoLabel}
+                    </span>
+                    <span className="font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                      {formatDateTime(item.createdAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Tab 5: Activity Logs */}
       {activeTab === 'logs' && (
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

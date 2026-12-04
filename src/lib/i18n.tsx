@@ -55,6 +55,20 @@ const en = {
     approvedUnlocking: 'Access approved! Opening workspace...',
     switchAccount: 'Sign Out & Switch Account',
   },
+  landing: {
+    posterAlt:
+      'IMT Ghaziabad smart parcel collection concept preview with Yes I am interested and No I am not interested buttons',
+    yesAria: "Yes, I'm interested",
+    noAria: "No, I'm not interested",
+    savingVote: 'Saving your response...',
+    recordedYes: "Thanks! Recorded: \"Yes, I'm interested\"",
+    recordedNo: "Thanks! Recorded: \"No, I'm not interested\"",
+    recordedSub: 'Your feedback for IMT Ghaziabad has been saved.',
+    changeMindHint: 'Response saved for this session',
+    voteError: 'Unable to save your response right now. Please try again.',
+    staffSignInBtn: 'Staff & Security Desk Sign In',
+    backToLanding: 'Back to Concept Preview',
+  },
   notifications: {
     bellLabel: 'Access request notifications',
     drawerTitle: 'Sign-In Access Requests',
@@ -248,6 +262,7 @@ const en = {
     tabCouriers: 'Courier Services',
     tabStaff: 'Staff & Permissions',
     tabCampus: 'Campus & Data',
+    tabSurvey: 'Interest Survey',
     tabLogs: 'Activity Logs',
     configuredCouriers: 'Configured Courier Services ({count})',
     configuredCouriersSub:
@@ -313,6 +328,17 @@ const en = {
     recentRequestsTitle: 'Recent Handled Requests ({count})',
     statusApproved: 'Approved',
     statusRejected: 'Rejected',
+    surveyTitle: 'Campus Interest Survey Tally',
+    surveySub:
+      'Live responses from the pre-login IMT Ghaziabad concept poster ("Yes, I\'m interested" vs "No, I\'m not interested").',
+    surveyTotalVotes: 'Total Responses',
+    surveyYesLabel: "Yes, I'm interested",
+    surveyNoLabel: "No, I'm not interested",
+    surveyRecentTitle: 'Recent Responses ({count})',
+    surveyNoVotes: 'No visitor responses recorded yet.',
+    surveyClearBtn: 'Clear All Responses',
+    surveyClearingBtn: 'Clearing...',
+    surveyClearedToast: 'Survey responses cleared',
   },
 };
 
@@ -366,6 +392,20 @@ const hi: typeof en = {
     resubmittedToast: 'प्रशासक को नया प्रवेश अनुरोध भेज दिया गया है।',
     approvedUnlocking: 'अनुमति मिल गई! कार्यक्षेत्र खुल रहा है...',
     switchAccount: 'साइन आउट करें और खाता बदलें',
+  },
+  landing: {
+    posterAlt:
+      'IMT गाज़ियाबाद स्मार्ट पार्सल संग्रह कॉन्सेप्ट प्रीव्यू — हाँ, मुझे रुचि है और नहीं, मुझे रुचि नहीं है बटन के साथ',
+    yesAria: 'हाँ, मुझे रुचि है',
+    noAria: 'नहीं, मुझे रुचि नहीं है',
+    savingVote: 'आपकी प्रतिक्रिया सहेजी जा रही है...',
+    recordedYes: 'धन्यवाद! दर्ज किया गया: "हाँ, मुझे रुचि है"',
+    recordedNo: 'धन्यवाद! दर्ज किया गया: "नहीं, मुझे रुचि नहीं है"',
+    recordedSub: 'IMT गाज़ियाबाद के लिए आपका मत सहेज लिया गया है।',
+    changeMindHint: 'इस सत्र के लिए प्रतिक्रिया सहेजी गई',
+    voteError: 'प्रतिक्रिया सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।',
+    staffSignInBtn: 'स्टाफ और सुरक्षा डेस्क साइन इन',
+    backToLanding: 'कॉन्सेप्ट प्रीव्यू पर वापस जाएँ',
   },
   notifications: {
     bellLabel: 'प्रवेश अनुरोध सूचनाएँ',
@@ -561,6 +601,7 @@ const hi: typeof en = {
     tabCouriers: 'कूरियर सेवाएँ',
     tabStaff: 'स्टाफ और अनुमतियाँ',
     tabCampus: 'कैम्पस व डेटा',
+    tabSurvey: 'रुचि सर्वेक्षण',
     tabLogs: 'गतिविधि लॉग',
     configuredCouriers: 'उपलब्ध कूरियर सेवाएँ ({count})',
     configuredCouriersSub: 'कस्टम लोगो अपलोड करें, कूरियर रोकें या हटाएँ।',
@@ -624,6 +665,17 @@ const hi: typeof en = {
     recentRequestsTitle: 'हाल के निपटाए गए अनुरोध ({count})',
     statusApproved: 'स्वीकृत',
     statusRejected: 'अस्वीकृत',
+    surveyTitle: 'कैम्पस रुचि सर्वेक्षण परिणाम',
+    surveySub:
+      'प्री-लॉगिन IMT गाज़ियाबाद कॉन्सेप्ट पोस्टर से प्राप्त लाइव प्रतिक्रियाएँ।',
+    surveyTotalVotes: 'कुल प्रतिक्रियाएँ',
+    surveyYesLabel: "Yes, I'm interested (हाँ)",
+    surveyNoLabel: "No, I'm not interested (नहीं)",
+    surveyRecentTitle: 'हाल की प्रतिक्रियाएँ ({count})',
+    surveyNoVotes: 'अभी तक कोई प्रतिक्रिया दर्ज नहीं हुई है।',
+    surveyClearBtn: 'सभी प्रतिक्रियाएँ साफ़ करें',
+    surveyClearingBtn: 'साफ़ हो रहा है...',
+    surveyClearedToast: 'सर्वेक्षण प्रतिक्रियाएँ साफ़ कर दी गईं',
   },
 };
 
